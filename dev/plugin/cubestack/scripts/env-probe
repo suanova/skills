@@ -15,7 +15,7 @@
 #   3. VM TCP port 22 ....................... E_SSH_TCP        sibling-vm:rebuild:<names>
 #   4. password SSH as the given user ....... E_SSH_AUTH       sibling-vm:rebuild:<names>
 #   4b. upstream DNS (DETECTED, never a check) — see below
-#   5. MinIO TCP ............................ E_MINIO_UNREACHABLE stop-report:admin
+#   5. object store TCP .................... E_MINIO_UNREACHABLE stop-report:admin
 #   6. Harbor DNS then port 443, FROM THE POD  E_HARBOR_DNS / E_HARBOR_UNREACHABLE
 #                                                            stop-report:admin
 #   7. Harbor from EACH NODE, online images only (see below)
@@ -73,7 +73,7 @@ env-probe --vms a@IP,b@IP [options]
   --harbor-port P   Harbor port (default 443)
   -h, --help        this text
 
-Checks, in this order: pod exec, sshpass, VM port 22, password SSH, MinIO,
+Checks, in this order: pod exec, sshpass, VM port 22, password SSH, object storage,
 Harbor. On success writes the env-ok stamp; the verdict reports how many probes
 ran so "0 of 3" can never look like OK.
 
@@ -133,7 +133,7 @@ fi
 [ -n "$SSH_PW" ] || cs_usage_fail "--password must not be empty"
 
 MINIO_EP="$(cs_run_env_get MINIO_EP)"
-MINIO_EP_LC="${MINIO_EP,,}"
+MINIO_EP_LC="$(printf '%s' "$MINIO_EP" | tr '[:upper:]' '[:lower:]')"
 if [ -z "$MINIO_IP" ]; then
   # run.env holds the RESOLVED store endpoint (non-secret); strip scheme/port.
   MINIO_IP="$(printf '%s' "$MINIO_EP" | sed -e 's|^[a-zA-Z][a-zA-Z0-9+.-]*://||' -e 's|/.*$||' -e 's|:.*$||')"
@@ -430,7 +430,7 @@ CHECKED=$((CHECKED + VM_COUNT))
 DNS_VERDICT=""
 [ -n "$UPSTREAM_DNS" ] && DNS_VERDICT="${UPSTREAM_DNS// /,}"
 
-# --- 5. MinIO ---------------------------------------------------------------
+# --- 5. Object store --------------------------------------------------------
 if ! cs_probe_tcp "$MINIO_IP" "$MINIO_PORT" 3; then
   cs_fail E_MINIO_UNREACHABLE "minio=$MINIO_IP:$MINIO_PORT" recover=stop-report:admin \
     hint="object store is not reachable from the pod; the offline package fetch would fail"

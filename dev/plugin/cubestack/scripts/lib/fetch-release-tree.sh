@@ -22,9 +22,21 @@ set +a
 export MC_CONFIG_DIR="/tmp/mc-$$"
 mkdir -p "$MC_CONFIG_DIR"
 alias_name=cs-src
+ep_lc="$(printf '%s' "$MINIO_EP" | tr '[:upper:]' '[:lower:]')"
+case "$ep_lc" in
+  http://?*|https://?*) ;;
+  *)
+    echo "FAIL: mc alias set for $MINIO_EP: endpoint must be an http(s):// URL"
+    exit 16 ;;
+esac
+case "${ep_lc#*://}" in
+  ""|/*)
+    echo "FAIL: mc alias set for $MINIO_EP: endpoint must include a host"
+    exit 16 ;;
+esac
 if ! mc alias set "$alias_name" "$MINIO_EP" "$MINIO_AK" "$MINIO_SK" \
     --api S3v4 --path on >/dev/null 2>&1; then
-  echo "FAIL: auth: mc alias set for $MINIO_EP"
+  echo "FAIL: mc alias set for $MINIO_EP"
   exit 16
 fi
 

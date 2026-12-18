@@ -180,9 +180,13 @@ if [ -n "$VM_NAME" ]; then
 fi
 
 if [ -n "$MINIO_EP" ]; then
-  case "${MINIO_EP,,}" in
-    http://*|https://*) ;;
-    *) cs_usage_fail "--minio-ep must start with http:// or https:// (got '$MINIO_EP')" ;;
+  minio_ep_lc="$(printf '%s' "$MINIO_EP" | tr '[:upper:]' '[:lower:]')"
+  case "$minio_ep_lc" in
+    http://?*|https://?*) ;;
+    *) cs_usage_fail "--minio-ep must be an http(s):// URL with a host (got '$MINIO_EP')" ;;
+  esac
+  case "${minio_ep_lc#*://}" in
+    ""|/*) cs_usage_fail "--minio-ep must include a host (got '$MINIO_EP')" ;;
   esac
 fi
 
