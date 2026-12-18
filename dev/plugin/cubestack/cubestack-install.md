@@ -120,7 +120,7 @@ through Steps 1–7 **without further approval or prompting**.
 | Harbor (installer img) | `harbor.isuanova.com` |
 | Installer image | `harbor.isuanova.com/suanova/cubestack-installer-cli:latest` |
 | Harbor (platform) | `harbor.isuanova.com` — projects `suanova-private` (**private**: the operator chart), `suanova` (component images), `mirrors` (external images). Both of the latter answer anonymously, so only `suanova-private` strictly needs the credential |
-| MinIO (offline pkgs) | endpoint `http://192.168.16.6:9000`, access key `admin`, secret key `Suanova@123`, bucket `cubestack-installer`, dir `offline-files` |
+| Object storage (offline pkgs) | endpoint `<S3_ENDPOINT>`, bucket `cubestack` (prefixes `release-store` / `offline-packages`); access key / secret key come from the run's values file |
 
 > **This document is aligned to the installer *image*, not to a commit on `main`.** The image
 > exercised on 2026-10-16 (`cubestack4`) was built from branch **`optimize-online-offline`**, which
@@ -149,15 +149,10 @@ through Steps 1–7 **without further approval or prompting**.
 > `recover=stop-report:user`) rather than a silent green. Both directions are settled by the rule
 > in "The config is two layers".
 
-> **MinIO credentials ARE in this file — deliberately** (the row above). They are the
-> documented default: pass the endpoint to `preflight --minio-ep`, and put `admin` /
-> `Suanova@123` in the values file. MinIO is therefore never a question to the user.
->
-> ⚠ **Those two are live credentials committed to git** (`elgnay/skills` and
-> `suanova/skills`). Do not add any *further* secret here. The SSH password, the Ceph
-> keyrings and everything else still arrive through the run's values file (mode 600,
-> `Write`-authored, never echoed) — this file is the single place a real secret lives,
-> and keeping it that way is what bounds the exposure.
+> **Object storage credentials are NOT stored in this file.** Pass the endpoint to
+> `preflight --minio-ep`, and put the access key / secret key in the run's values file
+> (mode 600, `Write`-authored, never echoed). The SSH password, the Ceph keyrings and
+> everything else arrive through the same values file; keep secrets out of git.
 >
 > **Subnets are dynamic.** Query the cluster; never assume a subnet. `preflight` picks
 > the subnet with the most nodes able to host the shape (ties → lexicographically lowest
@@ -189,7 +184,7 @@ Ask **once, in a single message**, for any of these the user cares about. Silenc
 | 3 | Subnet | auto-selected (most capacity); NAD follows |
 | 4 | VM owner label | `owner=$USER` |
 | 5 | SSH password | `ubuntu` |
-| 6 | MinIO endpoint + keys | **built-in** — the Cluster facts row above; never ask |
+| 6 | Object storage endpoint + keys | endpoint from the configured S3 endpoint; keys from the run's values file |
 | 7 | Service expose mode | **`metallb`** (LoadBalancer) — MetalLB is a **required** component and this is the default. The pool is **not chosen here**: **Step 1b** reserves a contiguous block of addresses from the host's cubestack-ipam (`--count`, default 4: the envoy gateway, grafana and cuberouter always take three, and a registry exposed through `LoadBalancer` takes the fourth — spare when the registry is NodePort or off) and hands that block to the installer, so every address MetalLB can reach is already bound to this box in the ledger. Nothing is patched after the deploy. `--expose nodeport` is an explicit opt-out, and it also releases the `verify` gate |
 | 8 | VM names | single: `cubestack<N>`; multi: pool `cubestack<N>`. `preflight --vm-name NAME` overrides it (single node: exact NAME; multi: pool NAME, members NAME-0…) |
 | 9 | External Ceph | **required** — ask for the Provider's exported `external-ceph.env` path (`--external-ceph-env`). Not an optional storage extra: on the minimal profile it is what the registry's PVC binds to (see *Minimal profile*), so a run without it is not this profile |
@@ -202,12 +197,12 @@ Ask **once, in a single message**, for any of these the user cares about. Silenc
 Then resolve everything with one read-only call and confirm the printed plan:
 
 ```bash
-"$S/preflight" --nodes 3 --minio-ep http://192.168.16.6:9000 \
+"$S/preflight" --nodes 3 --minio-ep https://s3.example.com \
   --external-ceph-env ~/.cubestack/private/external-ceph.env \
   --harbor-ro-values ~/.cubestack/private/harbor-ro.conf
 ```
 
-Pass `--minio-ep` from the Cluster facts table **every time**. It is not optional in
+Pass `--minio-ep` with the configured S3 endpoint **every time**. It is not optional in
 practice: `preflight` records it as `MINIO_EP` in `run.env`, and Step 3's `env-probe`
 reads that key. Omit it and `env-probe` fails `E_USAGE` with
 `--minio-ip is required (not set on the command line or in run.env)`.
@@ -279,9 +274,9 @@ allow-list are refused too.
 
 ```
 SSH_PW='<password>'
-MINIO_EP='http://192.168.16.6:9000'
-MINIO_AK='admin'
-MINIO_SK='Suanova@123'
+MINIO_EP='https://s3.example.com'
+MINIO_AK='<ACCESS_KEY>'
+MINIO_SK='<SECRET_KEY>'
 NODES_MASTER='master,<hostname>,<ip>,ubuntu,-'
 NODES_WORKERS='worker,<hostname>,<ip>,ubuntu,-|worker,<hostname>,<ip>,ubuntu,-'
 ```
@@ -967,7 +962,7 @@ in full; its §3 says to save that content verbatim under that name ("保持原�
 the file so saved and point `preflight` at it — that is the whole of the setup:
 
 ```bash
-"$S/preflight" --nodes 1 --minio-ep http://<host>:9000 \
+"$S/preflight" --nodes 1 --minio-ep https://s3.example.com \
   --external-ceph-env /path/to/external-ceph.env
 ```
 
@@ -1086,7 +1081,7 @@ kubectl -n rook-ceph get obc model-repo -o jsonpath='{.status.phase}{"\n"}'
 is a step that mounts the Provider's CephFS `/models` at `/models` on every node *host*:
 
 ```bash
-"$S/preflight" --nodes 2 --minio-ep http://<host>:9000 \
+"$S/preflight" --nodes 2 --minio-ep https://s3.example.com \
   --cephfs-mount-guide /path/to/cephfs-linux-host-mount.md
 ```
 
@@ -1338,7 +1333,7 @@ VMs, so the image pull overlaps provisioning. Step 3 is the join point.
 ```
 
 One call covers, in fixed order: pod exec, `sshpass` (installing it if missing), VM port
-22, password SSH per VM, MinIO, Harbor **from the pod**, and — when the run is `online` —
+22, password SSH per VM, object storage, Harbor **from the pod**, and — when the run is `online` —
 Harbor **from each node**. Failing VMs are batched into a single verdict, and
 the verdict reports `checked=<n>` so "0 of 3 probes ran" can never look like OK. On success
 it writes the `env-ok` stamp.

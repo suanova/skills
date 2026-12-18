@@ -47,9 +47,9 @@ A Claude Code skill for building a **cubestack box** on KubeVirt VMs in the SUAN
 | **Step 1** | Provision VMs via the sibling `suanova-dev-vm` skill, then confirm by exact name | `vm-ready` |
 | **Step 1b** | *(metallb runs — the default)* Reserve the box's VIP block from the host's cubestack-ipam, **before** the deploy | `reserve-vips` |
 | **Step 2** | Dev/2.0: create the installer pod, named for this run. **2.1+ release:** `vm-install` fetches the tree and starts the installer container with podman on the master VM | `pod-up` / `vm-install` |
-| **Step 3** | Verify the environment from the pod — VM SSH, MinIO, Harbor, `sshpass`, and (online runs) Harbor from each node | `env-probe` |
+| **Step 3** | Verify the environment from the pod — VM SSH, object storage, Harbor, `sshpass`, and (online runs) Harbor from each node | `env-probe` |
 | **Step 4** | Generate and byte-verify `cluster.conf` | `configure` |
-| **Step 5** | Fetch the offline package set from MinIO (tens of GiB; the script's own floor decides) | `fetch-offline` |
+| **Step 5** | Fetch the offline package set from object storage (tens of GiB; the script's own floor decides) | `fetch-offline` |
 | **Step 6** | Deploy — kubespray plus the enabled addon modules, then wait | `deploy` + `deploy-wait` |
 | **Step 7** | Verify the k8s box, *(opt-in: mount the Provider's `/models` on every node)*, *(default on: turn it into a cubestack box — `cubestack-operator` + `CubeStackCluster` CR)*, then rescue the cluster's kubeconfig and auto-delete the installer pod | `verify` + `mount-models` + `operator-up` + `operator-wait` + `pod-down` |
 
@@ -165,7 +165,7 @@ mon/osd/mgr itself:
 documents, saved verbatim under that name (the guide's §3).
 
 ```bash
-"$S/preflight" --nodes 1 --minio-ep http://<host>:9000 \
+"$S/preflight" --nodes 1 --minio-ep https://s3.example.com \
   --external-ceph-env /path/to/external-ceph.env
 ```
 
@@ -212,7 +212,7 @@ one, and either can be present without the other.
 Point `preflight` at the Provider's Linux-host mount guide:
 
 ```bash
-"$S/preflight" --nodes 2 --minio-ep http://<host>:9000 \
+"$S/preflight" --nodes 2 --minio-ep https://s3.example.com \
   --cephfs-mount-guide /path/to/cephfs-linux-host-mount.md
 ```
 
@@ -255,7 +255,7 @@ components to run — and Step 7 installs it, on by default, from the same pod t
 else.
 
 ```bash
-"$S/preflight" --nodes 2 --minio-ep http://<host>:9000 \
+"$S/preflight" --nodes 2 --minio-ep https://s3.example.com \
   --harbor-ro-values ~/.cubestack/private/harbor-ro.conf
 ```
 
@@ -456,7 +456,7 @@ network is fine.
 
 - **kubectl** and a kubeconfig that can reach the SUANOVA KubeVirt cluster
 - The CubeStack installer image reachable from the cluster (`harbor.isuanova.com/suanova/cubestack-installer-cli:latest`)
-- Access to the internal **MinIO** endpoint holding the offline packages (~154 GiB measured
+- Access to the internal **S3-compatible object storage** endpoint holding the offline packages (~154 GiB measured
   2026-10-19, including the model-collection and dev-lab groups)
 - **Cubestack box only (on by default):** a **Harbor robot account with pull scope** — it pulls the operator chart from `suanova-private`, which is private and the one project that strictly needs the credential (`suanova` and `mirrors` answer anonymously), and it is passed on to the operator so that the deployed **nodes** can pull the component images from Harbor too, which is this skill's default (`--operator-images offline` opts out). If the account has 2FA, use the **CLI Secret** from the Harbor user profile, not the login password. Put the username and token in a `Write`-authored file and pass it as `--harbor-ro-values`; `--no-operator` skips both the account and the step.
 - **Multi-node only:** the alpha `VMPool` feature gate enabled — otherwise pool creation is rejected. This is cluster-admin scope and the skill stops and reports rather than falling back to N separate VMs.

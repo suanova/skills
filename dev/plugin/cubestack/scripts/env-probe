@@ -67,8 +67,8 @@ env-probe --vms a@IP,b@IP [options]
   --pod NAME        installer pod (default: this run's, <prefix>-<run-id>)
   --user USER       SSH user (default ubuntu)
   --password PW     SSH password (default: $CUBESTACK_SSH_PASSWORD, else ubuntu)
-  --minio-ip IP     MinIO host to probe (default: from run.env MINIO_EP)
-  --minio-port P    MinIO port (default 9000)
+  --minio-ip IP     object store host to probe (default: from run.env MINIO_EP)
+  --minio-port P    object store port (default: from MINIO_EP, else 9000)
   --harbor FQDN     Harbor endpoint (default $CS_HARBOR_DEFAULT)
   --harbor-port P   Harbor port (default 443)
   -h, --help        this text
@@ -92,7 +92,8 @@ POD_ARG=""
 SSH_USER="ubuntu"
 SSH_PW="${CUBESTACK_SSH_PASSWORD:-ubuntu}"
 MINIO_IP=""
-MINIO_PORT="9000"
+MINIO_PORT=""
+MINIO_EP=""
 # Empty here, resolved below: --harbor wins, then the endpoint preflight recorded
 # in run.env, then the built-in default. Same order as MINIO_IP, and for the same
 # reason — preflight can be pointed at another Harbor, and both Harbor checks here
@@ -131,12 +132,22 @@ if ! cs_check_redaction SSH_PW; then
 fi
 [ -n "$SSH_PW" ] || cs_usage_fail "--password must not be empty"
 
+MINIO_EP="$(cs_run_env_get MINIO_EP)"
 if [ -z "$MINIO_IP" ]; then
-  # run.env holds the RESOLVED MinIO endpoint (non-secret); strip scheme/port.
-  MINIO_EP="$(cs_run_env_get MINIO_EP)"
+  # run.env holds the RESOLVED store endpoint (non-secret); strip scheme/port.
   MINIO_IP="$(printf '%s' "$MINIO_EP" | sed -e 's|^[a-zA-Z][a-zA-Z0-9+.-]*://||' -e 's|/.*$||' -e 's|:.*$||')"
 fi
 [ -n "$MINIO_IP" ] || cs_usage_fail "--minio-ip is required (not set on the command line or in run.env)"
+if [ -z "$MINIO_PORT" ]; then
+  MINIO_PORT="$(printf '%s' "$MINIO_EP" | sed -n 's|^[a-zA-Z][a-zA-Z0-9+.-]*://[^/:]*:\([0-9][0-9]*\).*|\1|p')"
+fi
+if [ -z "$MINIO_PORT" ]; then
+  case "$MINIO_EP" in
+    https://*) MINIO_PORT=443 ;;
+    http://*) MINIO_PORT=80 ;;
+    *) MINIO_PORT=9000 ;;
+  esac
+fi
 
 # The kubeconfig guard sits ABOVE the budget for reserve-vips' reason: spending
 # an attempt on a host that cannot answer would make the budget meaningless.
@@ -421,7 +432,7 @@ DNS_VERDICT=""
 # --- 5. MinIO ---------------------------------------------------------------
 if ! cs_probe_tcp "$MINIO_IP" "$MINIO_PORT" 3; then
   cs_fail E_MINIO_UNREACHABLE "minio=$MINIO_IP:$MINIO_PORT" recover=stop-report:admin \
-    hint="MinIO is not reachable from the pod; the offline package fetch would fail"
+    hint="object store is not reachable from the pod; the offline package fetch would fail"
 fi
 CHECKED=$((CHECKED + 1))
 

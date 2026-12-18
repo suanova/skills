@@ -303,7 +303,8 @@ set -a
 set +a
 export MC_CONFIG_DIR="/tmp/mc-vm-install"
 mkdir -p "$MC_CONFIG_DIR"
-mc alias set cs-internal "$MINIO_EP" "$MINIO_AK" "$MINIO_SK" >/dev/null
+mc alias set cs-internal "$MINIO_EP" "$MINIO_AK" "$MINIO_SK" \
+  --api S3v4 --path on >/dev/null
 
 # Fetch the release tree with the tree's own fetch-offline.sh. The helper
 # handles full-package and reference-only prefixes and returns non-zero on
