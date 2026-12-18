@@ -180,14 +180,8 @@ if [ -n "$VM_NAME" ]; then
 fi
 
 if [ -n "$MINIO_EP" ]; then
-  minio_ep_lc="$(printf '%s' "$MINIO_EP" | tr '[:upper:]' '[:lower:]')"
-  case "$minio_ep_lc" in
-    http://?*|https://?*) ;;
-    *) cs_usage_fail "--minio-ep must be an http(s):// URL with a host (got '$MINIO_EP')" ;;
-  esac
-  case "${minio_ep_lc#*://}" in
-    ""|/*) cs_usage_fail "--minio-ep must include a host (got '$MINIO_EP')" ;;
-  esac
+  cs_valid_s3_endpoint "$MINIO_EP" || cs_usage_fail \
+    "--minio-ep must be a lowercase http(s)://host[:port] URL (got '$MINIO_EP')"
 fi
 
 # --- release selection ------------------------------------------------------

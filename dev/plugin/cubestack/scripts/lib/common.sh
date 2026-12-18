@@ -414,9 +414,40 @@ HARBOR_RO_USER HARBOR_RO_PW"
 
 # On success sets CS_VALUES_KEYS (space-separated key names actually present).
 # Calls cs_fail on any problem, so invoke it DIRECTLY — never inside $( ).
+# Validate the object-store endpoint shape mc accepts:
+# lowercase http(s)://host[:port] with an optional trailing slash.
+cs_valid_s3_endpoint() {
+  local ep="$1" authority host port
+  case "$ep" in
+    http://?*|https://?*) ;;
+    *) return 1 ;;
+  esac
+  authority="${ep#*://}"
+  authority="${authority%/}"
+  case "$authority" in
+    ""|*/*|*'?'*|*'#'*|*"@"*|*[[:space:]]*|*:*:*|\[*) return 1 ;;
+  esac
+  host="${authority%%:*}"
+  port="${authority#"$host"}"
+  case "$host" in
+    ""|*[!A-Za-z0-9.-]*) return 1 ;;
+  esac
+  if [ -n "$port" ]; then
+    case "$port" in
+      :*) port="${port#:}" ;;
+      *) return 1 ;;
+    esac
+    case "$port" in
+      ""|*[!0-9]*) return 1 ;;
+    esac
+    [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || return 1
+  fi
+  return 0
+}
+
 cs_values_lint() {  # $1 = file, remaining = required keys
   local f="$1"; shift
-  local line key allowed a bad="" seen="" lineno=0 mode
+  local line key allowed a bad="" seen="" lineno=0 mode minio_ep_seen=0 minio_ep_value=""
 
   [ -f "$f" ] || cs_fail E_CONF_VALUES_MISSING "values=$f" \
     recover="fix-values:$f:all" hint="values file does not exist"
@@ -453,6 +484,10 @@ cs_values_lint() {  # $1 = file, remaining = required keys
     allowed=0
     for a in $CS_VALUES_ALLOWED; do [ "$key" = "$a" ] && { allowed=1; break; }; done
     [ "$allowed" -eq 1 ] || bad="$bad${bad:+,}$key"
+    if [ "$key" = "MINIO_EP" ]; then
+      minio_ep_seen=1
+      minio_ep_value="$(printf '%s' "$line" | sed -n "s/^MINIO_EP='\(.*\)'$/\\1/p")"
+    fi
     seen="$seen $key"
   done < "$f"
 
@@ -469,6 +504,12 @@ cs_values_lint() {  # $1 = file, remaining = required keys
            recover="fix-values:$f:$a" hint="required key absent from the values file" ;;
     esac
   done
+
+  if [ "$minio_ep_seen" -eq 1 ] && ! cs_valid_s3_endpoint "$minio_ep_value"; then
+    cs_fail E_CONF_VALUES_MISSING "file=$f" "key=MINIO_EP" \
+      recover="fix-values:$f:MINIO_EP" \
+      hint="MINIO_EP must be a lowercase http(s)://host[:port] URL (got '$minio_ep_value')"
+  fi
 
   CS_VALUES_KEYS="$seen"
   return 0

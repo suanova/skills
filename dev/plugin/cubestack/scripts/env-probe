@@ -68,7 +68,7 @@ env-probe --vms a@IP,b@IP [options]
   --user USER       SSH user (default ubuntu)
   --password PW     SSH password (default: $CUBESTACK_SSH_PASSWORD, else ubuntu)
   --minio-ip IP     object store host to probe (default: from run.env MINIO_EP)
-  --minio-port P    object store port (default: from MINIO_EP, else 9000)
+  --minio-port P    object store port (default: from MINIO_EP; 443/80 by scheme, else 9000)
   --harbor FQDN     Harbor endpoint (default $CS_HARBOR_DEFAULT)
   --harbor-port P   Harbor port (default 443)
   -h, --help        this text
