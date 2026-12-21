@@ -22,8 +22,9 @@ set +a
 export MC_CONFIG_DIR="/tmp/mc-$$"
 mkdir -p "$MC_CONFIG_DIR"
 alias_name=cs-src
-if ! mc alias set "$alias_name" "$MINIO_EP" "$MINIO_AK" "$MINIO_SK" >/dev/null 2>&1; then
-  echo "FAIL: auth: mc alias set for $MINIO_EP"
+if ! out="$(mc alias set "$alias_name" "$MINIO_EP" "$MINIO_AK" "$MINIO_SK" \
+    --api S3v4 --path on 2>&1)"; then
+  echo "FAIL: auth: mc alias set for $MINIO_EP: $(printf '%s' "$out" | head -1 | cut -c1-120)"
   exit 16
 fi
 
@@ -43,7 +44,7 @@ mc_error_kind() {
   esac
 }
 
-store=s3://cubestack-installer/release-store
+store=s3://cubestack/release-store
 if ! out="$(mc ls "$(mc_path "$store")/" 2>&1)"; then
   case "$(mc_error_kind "$out")" in
     auth)
@@ -61,7 +62,7 @@ prefix=""
 for cand in \
   "$store/lines/$line/releases/$rel" \
   "$store/lines/$line/snapshots/$rel" \
-  "s3://cubestack-installer/offline-packages/$line/$rel"; do
+  "s3://cubestack/offline-packages/$line/$rel"; do
   if out="$(mc stat "$(mc_path "$cand/fetch-offline.sh")" 2>&1)"; then
     prefix="$cand"
     break

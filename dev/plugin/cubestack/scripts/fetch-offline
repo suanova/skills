@@ -8,7 +8,7 @@
 #      cluster.conf. A fresh pod ships only the .example, so a first run exits 1
 #      even with correct credentials already in cluster.conf — and the failure
 #      looks nothing like a credentials problem.
-#   2. minio.conf holds the MinIO secret, so it takes the same redaction hazard
+#   2. minio.conf holds the object-store secret, so it takes the same redaction hazard
 #      as cluster.conf. It is written in the pod from the example via a repo
 #      helper, never with sed/echo/heredoc, and byte-gated afterwards.
 #
@@ -247,7 +247,7 @@ if [ "$rc" -ne 0 ]; then
     *SignatureDoesNotMatch*|*AccessDenied*|*'403'*|*InvalidAccessKeyId*)
       cs_fail E_FETCH_AUTH "rc=$rc" "file=$VALUES" \
         recover="fix-values:$VALUES:MINIO_AK,MINIO_SK" \
-        hint="MinIO rejected the credentials after minio.conf was written" ;;
+        hint="object store rejected the credentials after minio.conf was written" ;;
     *"FAIL: auth:"*)
       cs_fail E_FETCH_AUTH "rc=$rc" "file=$VALUES" \
         recover="fix-values:$VALUES:MINIO_AK,MINIO_SK" \

@@ -71,7 +71,7 @@ cs_kubeconfig_guard
 
 # --- subnet -----------------------------------------------------------------
 # The nodeSelector pins the pod to a node on the same subnet as the target VMs:
-# that is what gives it underlay access to the VMs, MinIO and Harbor. No
+# that is what gives it underlay access to the VMs, object storage and Harbor. No
 # hostNetwork is involved.
 #
 # Resolved and VALIDATED before cs_budget_guard, because a bad label must not

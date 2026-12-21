@@ -51,7 +51,7 @@ preflight [options]
   --vm-name NAME   exact VM name (single-node) or pool prefix (multi-node:
                    NAME-0 … NAME-<N-1>); overrides cubestack<N>
   --harbor FQDN    Harbor endpoint (default harbor.isuanova.com)
-  --minio-ep URL   MinIO endpoint for the offline fetch
+  --minio-ep URL   object store endpoint for the offline fetch
   --external-ceph  mark the run as importing an external Ceph Provider
   --external-ceph-env FILE
                    the Provider's exported external-ceph.env (implies
@@ -177,6 +177,11 @@ if [ -n "$VM_NAME" ]; then
     *[!a-z0-9-]*|'') cs_usage_fail "--vm-name must be lowercase RFC1123 (letters, digits, '-')" ;;
   esac
   [ -z "$INDEX" ] || cs_usage_fail "--vm-name and --index are mutually exclusive"
+fi
+
+if [ -n "$MINIO_EP" ]; then
+  cs_valid_s3_endpoint "$MINIO_EP" || cs_usage_fail \
+    "--minio-ep must be a lowercase http(s)://host[:port] URL"
 fi
 
 # --- release selection ------------------------------------------------------
@@ -592,7 +597,7 @@ CONFIRM — resolved prerequisites (nothing has been created yet)
   Harbor        $HARBOR
   operator img  $OPERATOR_IMG_LINE
   release       $([ -n "$RELEASE" ] && echo "$RELEASE   (offline tree: ${RELEASE_ROOT:-/opt/cubestack-installer/offline-releases}/$RELEASE/offline-files)" || echo "none   (rolling dev channel: deployments/offline-files)")
-  MinIO         ${MINIO_EP:-<not set — required before fetch-offline>}
+  object store  ${MINIO_EP:-<not set — required before fetch-offline>}
   external Ceph $([ "$EXTERNAL_CEPH" = "1" ] && echo yes || echo no)${EXTERNAL_CEPH_ENV:+   (official import: $(basename "$EXTERNAL_CEPH_ENV"))}
   models mount  $([ -n "$CEPHFS_GUIDE" ] && echo "yes   ($(basename "$CEPHFS_GUIDE") -> /models on every node)" || echo "no    (Step 7 skips it)")
   building      $([ "$OPERATOR" = "1" ] && echo "cubestack box   (k8s box + cubestack-operator + the CubeStackCluster CR)" || echo "k8s box only    (--no-operator; the run ends at verify)")
@@ -602,7 +607,7 @@ CONFIRM — resolved prerequisites (nothing has been created yet)
   run dir       $(cs_run_dir)$([ "$RUN_STATE" = "reset" ] && echo "   (RESET — held an earlier cubestack${INDEX}'s budgets and stamps; see the note above)")
   pod name      $(cs_pod_name "$RUN_ID")   (unique to this run)
 
-Secrets (SSH password, MinIO keys, Ceph keyrings) are NOT resolved here and are
+Secrets (SSH password, object store keys, Ceph keyrings) are NOT resolved here and are
 never stored in the run dir — they arrive through the Write -> configure path.
 EOF
 

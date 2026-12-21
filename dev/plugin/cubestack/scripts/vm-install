@@ -40,7 +40,7 @@ vm-install --values <file> --release <version> [options]
   --external-ceph-env FILE Provider's external-ceph.env
   --harbor-ro-values FILE  Harbor robot credential for online operator images
   --cr-values FILE         CubeStackCluster values file to copy into the VM
-  --mc-binary FILE         static MinIO client to install when the VM cannot
+  --mc-binary FILE         static mc client binary to install when the VM cannot
                            reach GitHub (the default download source)
   --fresh                  authorize the installer's cluster reset
   --no-operator            install only the k8s box (deploy --with-k8s)
@@ -303,7 +303,8 @@ set -a
 set +a
 export MC_CONFIG_DIR="/tmp/mc-vm-install"
 mkdir -p "$MC_CONFIG_DIR"
-mc alias set cs-internal "$MINIO_EP" "$MINIO_AK" "$MINIO_SK" >/dev/null
+mc alias set cs-internal "$MINIO_EP" "$MINIO_AK" "$MINIO_SK" \
+  --api S3v4 --path on >/dev/null
 
 # Fetch the release tree with the tree's own fetch-offline.sh. The helper
 # handles full-package and reference-only prefixes and returns non-zero on

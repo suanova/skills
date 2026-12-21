@@ -115,7 +115,7 @@ diag_pattern() {
       # said about Harbor.
       echo 'harbor|Harbor|resolve|DNS|443|reach|curl|getent' ;;
     E_MINIO_UNREACHABLE)
-      echo 'minio|MinIO|9000|bucket' ;;
+      echo 'minio|MinIO|object store|9000|443|bucket' ;;
     E_SUBNET_UNRESOLVED)
       echo 'subnet|NAD|network-attachment|capacity|node' ;;
     E_NO_KUBECONFIG)

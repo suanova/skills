@@ -198,7 +198,7 @@ def main():
         subst(key, value)
         applied.append(key)
 
-    # --- MinIO creds --------------------------------------------------------
+    # --- Object store creds (MINIO_* installer keys) ------------------------
     # APPENDED, not demanded, and the reason is the image, not a preference.
     # The 2026-10-15 installer build moved these three out of cluster.conf.example
     # entirely -- they now appear only in cluster.defaults.conf, as
@@ -215,7 +215,7 @@ def main():
     # Nothing in the deploy path reads these -- the offline fetch reads
     # config/minio.conf, which `fetch-offline` seeds through cubestack-minio-conf.py.
     # They are written anyway so a run on the older image, and any tool that
-    # sources cluster.conf for MinIO, keeps working unchanged.
+    # sources cluster.conf for the object store, keeps working unchanged.
     minio = {
         "MINIO_ENDPOINT": env("MINIO_EP"),
         "MINIO_ACCESS_KEY": env("MINIO_AK"),
