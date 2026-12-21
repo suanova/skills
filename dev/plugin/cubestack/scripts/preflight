@@ -181,7 +181,7 @@ fi
 
 if [ -n "$MINIO_EP" ]; then
   cs_valid_s3_endpoint "$MINIO_EP" || cs_usage_fail \
-    "--minio-ep must be a lowercase http(s)://host[:port] URL (got '$MINIO_EP')"
+    "--minio-ep must be a lowercase http(s)://host[:port] URL"
 fi
 
 # --- release selection ------------------------------------------------------

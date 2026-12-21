@@ -508,7 +508,7 @@ cs_values_lint() {  # $1 = file, remaining = required keys
   if [ "$minio_ep_seen" -eq 1 ] && ! cs_valid_s3_endpoint "$minio_ep_value"; then
     cs_fail E_CONF_VALUES_MISSING "file=$f" "key=MINIO_EP" \
       recover="fix-values:$f:MINIO_EP" \
-      hint="MINIO_EP must be a lowercase http(s)://host[:port] URL (got '$minio_ep_value')"
+      hint="MINIO_EP must be a lowercase http(s)://host[:port] URL"
   fi
 
   CS_VALUES_KEYS="$seen"
