@@ -40,7 +40,7 @@ vm-install --values <file> --release <version> [options]
   --external-ceph-env FILE Provider's external-ceph.env
   --harbor-ro-values FILE  Harbor robot credential for online operator images
   --cr-values FILE         CubeStackCluster values file to copy into the VM
-  --mc-binary FILE         static MinIO client to install when the VM cannot
+  --mc-binary FILE         static mc client binary to install when the VM cannot
                            reach GitHub (the default download source)
   --fresh                  authorize the installer's cluster reset
   --no-operator            install only the k8s box (deploy --with-k8s)
